@@ -1,8 +1,8 @@
 const { Given, When, Then } = require('@cucumber/cucumber');
-const { GroupBookingPageActions } = require('../../tests/PageActions/GroupBookingPageActions.spec.js');
-const { CsvReader } = require('../../utils/CsvReader.js');
-const { JsonReader } = require('../../utils/JsonReader.js');
-const { GroupBooking02Data } = require('../../utils/DataModels.js');
+const { GroupBookingPageActions } = require('../../../tests/PageActions/GroupBookingPageActions.spec.js');
+const { CsvReader } = require('../../../utils/CsvReader.js');
+const { JsonReader } = require('../../../utils/JsonReader.js');
+const { GroupBooking02Data } = require('../../../utils/DataModels.js');
 
 const SCENARIO3_CSV = 'BDD/TestData/groupbooking02_data.csv';
 const SCENARIO3_JSON = 'BDD/TestData/groupbooking02_data.json';
