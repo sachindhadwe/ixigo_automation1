@@ -75,9 +75,9 @@ function createFeatureProfile(featurePath) {
 module.exports = {
     default: baseProfile,
     flightSearch: createFeatureProfile('BDD/features/FlightSearch/flightSearch.feature'),
-    groupBooking: createFeatureProfile('BDD/features/groupBooking.feature'),
-    groupBooking02: createFeatureProfile('BDD/features/groupBooking02.feature'),
-    plan: createFeatureProfile('BDD/features/plan.feature'),
-    planTrip: createFeatureProfile('BDD/features/planTrip.feature'),
-    offers: createFeatureProfile('BDD/features/offers.feature'),
+    groupBooking: createFeatureProfile('BDD/features/FlightSearch/groupBooking.feature'),
+    groupBooking02: createFeatureProfile('BDD/features/FlightSearch/groupBooking02.feature'),
+    plan: createFeatureProfile('BDD/features/FlightSearch/plan.feature'),
+    planTrip: createFeatureProfile('BDD/features/FlightSearch/planTrip.feature'),
+    offers: createFeatureProfile('BDD/features/FlightSearch/offers.feature'),
 };
