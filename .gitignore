@@ -1,0 +1,23 @@
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Cucumber, Screenshots, Videos & Reports
+/cucumber-report/
+/reports/
+**/screenshots/
+**/videos/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.webm
+*.mp4
+*.avi
+*.mov
+~$*
+debug.log
