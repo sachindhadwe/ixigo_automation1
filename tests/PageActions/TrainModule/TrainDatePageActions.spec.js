@@ -40,9 +40,17 @@ class TrainDatePageActions extends TrainDatePageObject {
         const btn = optionLabel.toLowerCase().includes('tomorrow')
             ? this.tomorrowButton
             : this.dayAfterButton;
+        await btn.waitFor({ state: 'visible', timeout: 15000 });
         await this.scrollToElement(btn);
+        const beforeText = await this.getDisplayedDepartureDateText().catch(() => '');
         await btn.click();
-        await this.page.waitForTimeout(300);
+        await this.page.waitForTimeout(350);
+        const afterText = await this.getDisplayedDepartureDateText().catch(() => '');
+        if (beforeText && afterText === beforeText) {
+            await this.page.waitForTimeout(600);
+            await btn.click();
+            await this.page.waitForTimeout(350);
+        }
     }
 
     /**
@@ -50,6 +58,7 @@ class TrainDatePageActions extends TrainDatePageObject {
      */
     async openCalendar() {
         if (!(await this.calendarContainer.isVisible().catch(() => false))) {
+            await this.departureDateField.waitFor({ state: 'visible', timeout: 15000 });
             await this.scrollToElement(this.departureDateField);
             await this.departureDateField.click();
             await this.calendarContainer.waitFor({ state: 'visible', timeout: 10000 });
@@ -98,18 +107,21 @@ class TrainDatePageActions extends TrainDatePageObject {
      * @param {string} quickOption
      */
     async searchTrains(origin, destination, quickOption) {
+        await this.originInput.waitFor({ state: 'visible', timeout: 15000 });
         await this.originInput.click();
-        await this.originInput.fill(String(origin));
-        await this.page.waitForTimeout(400);
-        const originMatch = this.stationSuggestions.filter({ hasText: new RegExp(origin, 'i') }).first();
+        await this.originInput.fill('');
+        await this.originInput.pressSequentially(String(origin), { delay: 40 });
+        const originMatch = this.originSuggestions.filter({ hasText: new RegExp(origin, 'i') }).first();
+        await originMatch.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
         if (await originMatch.isVisible().catch(() => false)) {
             await originMatch.click();
         }
 
         await this.destinationInput.click();
-        await this.destinationInput.fill(String(destination));
-        await this.page.waitForTimeout(400);
-        const destMatch = this.stationSuggestions.filter({ hasText: new RegExp(destination, 'i') }).first();
+        await this.destinationInput.fill('');
+        await this.destinationInput.pressSequentially(String(destination), { delay: 40 });
+        const destMatch = this.destinationSuggestions.filter({ hasText: new RegExp(destination, 'i') }).first();
+        await destMatch.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {});
         if (await destMatch.isVisible().catch(() => false)) {
             await destMatch.click();
         }
@@ -118,6 +130,7 @@ class TrainDatePageActions extends TrainDatePageObject {
             await this.clickQuickDateButton(quickOption);
         }
         await this.searchButton.click();
+        await this.page.waitForURL(/search-pwa|from\/|trains\//i, { timeout: 15000 }).catch(() => {});
         await this.page.waitForLoadState('domcontentloaded');
     }
 

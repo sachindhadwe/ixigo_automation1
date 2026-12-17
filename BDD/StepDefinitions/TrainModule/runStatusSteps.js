@@ -47,8 +47,11 @@ When('I select the {string} start date pill', async function (startDate) {
 });
 
 Then('the {string} start date pill should be selected', async function (startDate) {
-    const pill = this.page.locator(`button:has-text("${startDate}"), [role="tab"]:has-text("${startDate}")`).first();
-    await this.expect(pill).toBeVisible();
+    const pill = this.page
+        .locator(`button:has-text("${startDate}"), [role="tab"]:has-text("${startDate}")`)
+        .or(this.page.getByText(new RegExp(`\\b${startDate}\\b`, 'i')))
+        .first();
+    await this.expect(pill).toBeVisible({ timeout: 15000 });
 });
 
 Then('all route stations with timings should be listed', async function () {

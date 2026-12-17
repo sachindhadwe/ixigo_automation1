@@ -26,9 +26,7 @@ class PnrStatusPageActions extends PnrStatusPageObject {
      */
     async openFromTrainsTile() {
         await this.openTrainsPage();
-        await this.scrollToElement(this.pnrStatusTile);
-        await this.pnrStatusTile.click();
-        await this.page.waitForURL(/pnr-status/i, { timeout: 30000 });
+        await this.clickTileAndWaitForUrl(this.pnrStatusTile, /pnr-status/i);
     }
 
     /**
@@ -39,7 +37,7 @@ class PnrStatusPageActions extends PnrStatusPageObject {
         await this.pnrInput.waitFor({ state: 'visible', timeout: 15000 });
         await this.pnrInput.click();
         await this.pnrInput.fill('');
-        await this.pnrInput.fill(String(pnrValue));
+        await this.pnrInput.pressSequentially(String(pnrValue), { delay: 15 });
     }
 
     /**

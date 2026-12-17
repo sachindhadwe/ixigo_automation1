@@ -26,9 +26,7 @@ class RunStatusPageActions extends RunStatusPageObject {
      */
     async openFromTrainsTile() {
         await this.openTrainsPage();
-        await this.scrollToElement(this.runningStatusTile);
-        await this.runningStatusTile.click();
-        await this.page.waitForURL(/running-status/i, { timeout: 30000 });
+        await this.clickTileAndWaitForUrl(this.runningStatusTile, /running-status/i);
     }
 
     /**
@@ -40,14 +38,30 @@ class RunStatusPageActions extends RunStatusPageObject {
         await this.trainInput.click();
         await this.trainInput.fill('');
         await this.trainInput.pressSequentially(String(trainQuery), { delay: 50 });
-        await this.page.waitForTimeout(600);
 
-        const firstSuggestion = this.trainSuggestionItems.first();
-        if (await firstSuggestion.isVisible().catch(() => false)) {
-            await firstSuggestion.click();
-        }
-        if (await this.checkLiveStatusButton.isVisible().catch(() => false)) {
-            await this.checkLiveStatusButton.click().catch(() => {});
+        const escapedQuery = String(trainQuery).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const matchedSuggestion = this.trainSuggestionItems.filter({ hasText: new RegExp(escapedQuery, 'i') }).first();
+            await matchedSuggestion.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+            const targetSuggestion = (await matchedSuggestion.isVisible().catch(() => false))
+                ? matchedSuggestion
+                : this.trainSuggestionItems.filter({ hasText: /\b\d{4,5}\b/ }).first();
+            if (await targetSuggestion.isVisible().catch(() => false)) {
+                await targetSuggestion.click({ force: true });
+                await this.page.waitForTimeout(600);
+            }
+            if (await this.checkLiveStatusButton.isVisible().catch(() => false)) {
+                await this.checkLiveStatusButton.click().catch(() => {});
+            }
+            try {
+                await this.page.waitForURL(/\/trains\/.*\d{5}.*running-status/i, { timeout: 10000 });
+                break;
+            } catch {
+                if (attempt === 0) {
+                    await this.trainInput.click().catch(() => {});
+                    await this.page.waitForTimeout(400);
+                }
+            }
         }
         await this.page.waitForLoadState('domcontentloaded');
     }
@@ -69,7 +83,11 @@ class RunStatusPageActions extends RunStatusPageObject {
      * @param {string} startDateLabel
      */
     async selectStartDatePill(startDateLabel) {
-        const pill = this.page.locator(`button:has-text("${startDateLabel}"), [role="tab"]:has-text("${startDateLabel}")`).first();
+        const pill = this.page
+            .locator(`button:has-text("${startDateLabel}"), [role="tab"]:has-text("${startDateLabel}")`)
+            .or(this.page.getByText(new RegExp(`^\\s*${startDateLabel}\\b`, 'i')))
+            .first();
+        await pill.waitFor({ state: 'visible', timeout: 15000 });
         await this.scrollToElement(pill);
         await pill.click();
         await this.page.waitForTimeout(500);
@@ -83,6 +101,7 @@ class RunStatusPageActions extends RunStatusPageObject {
         const onPageError = (err) => errors.push(err.message);
         this.page.on('pageerror', onPageError);
         try {
+            await this.refreshButton.waitFor({ state: 'visible', timeout: 20000 });
             await this.scrollToElement(this.refreshButton);
             await this.refreshButton.click();
             await this.page.waitForTimeout(800);

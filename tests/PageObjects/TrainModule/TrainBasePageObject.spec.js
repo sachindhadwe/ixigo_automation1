@@ -16,10 +16,10 @@ class TrainBasePageObject extends BaseClass {
         this.popupCloseButton = this.page.frameLocator('#wiz-iframe-intent').locator("xpath=//button[@id='closeButton']");
         this.genericModalCloseButton = this.page.locator("button[aria-label='Close'], button:has-text('×')").first();
 
-        this.pnrStatusTile = this.page.locator("a[href*='pnr-status'], [role='link']:has-text('PNR Status'), div:has-text('PNR Status')").first();
-        this.runningStatusTile = this.page.locator("a[href*='running-status'], [role='link']:has-text('Running Status'), div:has-text('Running Status')").first();
-        this.seatAvailabilityTile = this.page.locator("a[href*='seat-availability'], [role='link']:has-text('Seat Availability'), div:has-text('Seat Availability')").first();
-        this.trainByNameTile = this.page.locator("a[href*='train-by-name'], a[href*='search-by-name'], [role='link']:has-text('Train by Name'), div:has-text('Train by Name')").first();
+        this.pnrStatusTile = this.page.locator("a[href='/trains/pnr-status'], a[href*='/trains/pnr-status']").first();
+        this.runningStatusTile = this.page.locator("a[href='/trains/train-running-status'], a[href*='/trains/train-running-status']").first();
+        this.seatAvailabilityTile = this.page.locator("a[href='/trains/train-seat-availability'], a[href*='/trains/train-seat-availability']").first();
+        this.trainByNameTile = this.page.locator("a[href='/trains/name-number'], a[href*='/trains/name-number']").first();
     }
 
     /**
@@ -31,6 +31,29 @@ class TrainBasePageObject extends BaseClass {
                 await this.popupCloseButton.click().catch(() => {});
             }
         });
+    }
+
+    /**
+     * Click a Trains feature tile with Next.js hydration retry and wait for target URL.
+     * @param {import('@playwright/test').Locator} tileLocator
+     * @param {RegExp} urlPattern
+     */
+    async clickTileAndWaitForUrl(tileLocator, urlPattern) {
+        await tileLocator.waitFor({ state: 'visible', timeout: 15000 });
+        await this.scrollToElement(tileLocator);
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                await Promise.all([
+                    this.page.waitForURL(urlPattern, { timeout: 12000 }),
+                    tileLocator.click(),
+                ]);
+                return;
+            } catch {
+                if (urlPattern.test(this.page.url())) return;
+                await this.page.waitForTimeout(800);
+            }
+        }
+        await this.page.waitForURL(urlPattern, { timeout: 15000 });
     }
 
     /**
