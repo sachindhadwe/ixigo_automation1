@@ -5,6 +5,11 @@ const { expect } = require('@playwright/test');
 const { ConfigReader } = require('../../utils/ConfigReader.js');
 const { BrowserFactory } = require('../../utils/browserUtils.js');
 const { FlightSearchPageActions } = require('../../tests/PageActions/FlightSearch/FlightSearchPageActions.spec.js');
+const { PnrStatusPageActions } = require('../../tests/PageActions/TrainModule/PnrStatusPageActions.spec.js');
+const { RunStatusPageActions } = require('../../tests/PageActions/TrainModule/RunStatusPageActions.spec.js');
+const { SeatAvailabilityPageActions } = require('../../tests/PageActions/TrainModule/SeatAvailabilityPageActions.spec.js');
+const { TrainByNamePageActions } = require('../../tests/PageActions/TrainModule/TrainByNamePageActions.spec.js');
+const { TrainDatePageActions } = require('../../tests/PageActions/TrainModule/TrainDatePageActions.spec.js');
 
 const initialConfig = ConfigReader.getConfig();
 setDefaultTimeout(initialConfig.timeout);
@@ -18,6 +23,11 @@ Before(async function () {
     this.page = session.page;
     this.expect = expect;
     this.flightSearchPage = new FlightSearchPageActions(this.page, expect);
+    this.pnrStatusPage = new PnrStatusPageActions(this.page, expect);
+    this.runStatusPage = new RunStatusPageActions(this.page, expect);
+    this.seatAvailabilityPage = new SeatAvailabilityPageActions(this.page, expect);
+    this.trainByNamePage = new TrainByNamePageActions(this.page, expect);
+    this.trainDatePage = new TrainDatePageActions(this.page, expect);
 });
 
 After(async function (scenario) {
