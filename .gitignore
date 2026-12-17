@@ -21,3 +21,4 @@ node_modules/
 *.mov
 ~$*
 debug.log
+/Hotel_Search/
