@@ -25,6 +25,7 @@ class ExcelReader {
             : [
                 path.resolve(process.cwd(), input),
                 path.resolve(process.cwd(), 'BDD', 'TestData', input),
+                path.resolve(process.cwd(), 'BDD', 'TestData', 'TrainModule', input),
                 path.resolve(process.cwd(), 'TestData', input),
             ];
 

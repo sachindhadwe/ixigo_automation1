@@ -80,4 +80,10 @@ module.exports = {
     plan: createFeatureProfile('BDD/features/FlightSearch/plan.feature'),
     planTrip: createFeatureProfile('BDD/features/FlightSearch/planTrip.feature'),
     offers: createFeatureProfile('BDD/features/FlightSearch/offers.feature'),
+    pnrStatus: createFeatureProfile('BDD/features/TrainModule/PnrStatus.feature'),
+    runStatus: createFeatureProfile('BDD/features/TrainModule/RunStatus.feature'),
+    seatAvailability: createFeatureProfile('BDD/features/TrainModule/SeatAvailability.feature'),
+    trainByName: createFeatureProfile('BDD/features/TrainModule/TrainByName.feature'),
+    trainDate: createFeatureProfile('BDD/features/TrainModule/TrainDate.feature'),
+    trainModule: createFeatureProfile('BDD/features/TrainModule/**/*.feature'),
 };
