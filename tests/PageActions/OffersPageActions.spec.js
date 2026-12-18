@@ -13,11 +13,7 @@ class OffersPageActions extends OffersPageObject {
     }
 
     async registerOffersPopupHandler() {
-        await this.page.addLocatorHandler(this.popupIframe, async () => {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click();
-            }
-        });
+        await this.registerPopupHandler(this.popupIframe, this.popupCloseButton);
     }
 
     async openFlightsAndClickOffersHeader() {

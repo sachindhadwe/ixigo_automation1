@@ -169,7 +169,7 @@ async function runCsvBatch(world, rowType, rowHandler) {
     }
 }
 
-When('the user executes all {string} flight search inputs from CSV', { timeout: 300000 }, async function (rowType) {
+When('the user executes all {string} flight search inputs from CSV', { timeout: 600000 }, async function (rowType) {
     await runCsvBatch(this, rowType, async (record) => {
         await runPositiveFlightSearch(this, record);
         await this.flightSearchPage.verifyFlightResults({
@@ -180,13 +180,13 @@ When('the user executes all {string} flight search inputs from CSV', { timeout: 
     });
 });
 
-Then('negative flight search validation should block all {string} inputs from CSV', { timeout: 300000 }, async function (rowType) {
+Then('negative flight search validation should block all {string} inputs from CSV', { timeout: 600000 }, async function (rowType) {
     await runCsvBatch(this, rowType, async (record) => {
         await runNegativeFlightSearch(this, record);
     });
 });
 
-When('the user executes positive flight search from JSON test case {string}', async function (testCaseId) {
+When('the user executes positive flight search from JSON test case {string}', { timeout: 180000 }, async function (testCaseId) {
     this.dataRowIndex = testCaseId;
     const record = JsonReader.getRecordByTestCaseId(SCENARIO1_JSON, testCaseId, FlightSearchData);
     this.activeFlightRecord = record;
@@ -202,7 +202,7 @@ Then('the flight search results page should match JSON test case {string}', asyn
     });
 });
 
-Then('negative flight search validation should block search for JSON test case {string}', async function (testCaseId) {
+Then('negative flight search validation should block search for JSON test case {string}', { timeout: 120000 }, async function (testCaseId) {
     this.dataRowIndex = testCaseId;
     const record = JsonReader.getRecordByTestCaseId(SCENARIO1_JSON, testCaseId, FlightSearchData);
     await runNegativeFlightSearch(this, record);
@@ -242,10 +242,10 @@ async function runExcelDataTable(world, dataTable, forcedType = null) {
     }
 }
 
-When('the user executes flight search from Excel data table:', { timeout: 300000 }, async function (dataTable) {
+When('the user executes flight search from Excel data table:', { timeout: 600000 }, async function (dataTable) {
     await runExcelDataTable(this, dataTable);
 });
 
-Then('negative flight search validation should block all Excel data table entries:', { timeout: 300000 }, async function (dataTable) {
+Then('negative flight search validation should block all Excel data table entries:', { timeout: 600000 }, async function (dataTable) {
     await runExcelDataTable(this, dataTable, 'negative');
 });

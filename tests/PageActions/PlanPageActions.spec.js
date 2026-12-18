@@ -13,20 +13,11 @@ class PlanPageActions extends PlanPageObject {
     }
 
     async registerPlanPopupHandler() {
-        await this.page.addLocatorHandler(this.popupIframe, async () => {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click().catch(() => {});
-            }
-        });
+        await this.registerPopupHandler(this.popupIframe, this.popupCloseButton);
     }
 
     async dismissPlanPopup() {
-        if (await this.popupIframe.isVisible().catch(() => false)) {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click({ timeout: 5000 }).catch(() => {});
-            }
-            await this.popupIframe.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-        }
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
     }
 
     async openFlightsAndNavigateToPlan() {

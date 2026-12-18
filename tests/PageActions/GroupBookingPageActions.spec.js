@@ -13,19 +13,10 @@ class GroupBookingPageActions extends GroupBookingPageObject {
     }
 
     async waitForHomePageLoad() {
-        await this.page.addLocatorHandler(this.popupIframe, async () => {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click();
-            }
-        });
+        await this.registerPopupHandler(this.popupIframe, this.popupCloseButton);
         await this.loginButton.waitFor({ state: 'visible', timeout: 25000 });
         await this.groupBookingLink.waitFor({ state: 'visible', timeout: 25000 });
-        if (await this.popupIframe.waitFor({ state: 'visible', timeout: 4000 }).then(() => true).catch(() => false)) {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click().catch(() => {});
-            }
-            await this.popupIframe.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
-        }
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
     }
 
     async clickGroupBooking(clickOptions = {}) {
@@ -55,11 +46,7 @@ class GroupBookingPageActions extends GroupBookingPageObject {
     }
 
     async openMobileFlightsAndTapGroupBooking(url = 'https://www.ixigo.com/flights') {
-        await this.page.addLocatorHandler(this.popupIframe, async () => {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click();
-            }
-        });
+        await this.registerPopupHandler(this.popupIframe, this.popupCloseButton);
         await this.page.goto(url, { waitUntil: 'domcontentloaded' });
         if (await this.mobileMenuButton.isVisible().catch(() => false)) {
             await this.mobileMenuButton.tap();

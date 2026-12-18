@@ -29,6 +29,12 @@ After(async function (scenario) {
         ? this.activeGroupPage
         : this.page;
 
+    if (this.page && !this.page.isClosed() && Array.isArray(this.flightSearchPage?._popupOverlayLocators)) {
+        for (const overlay of this.flightSearchPage._popupOverlayLocators) {
+            await this.page.removeLocatorHandler(overlay).catch(() => {});
+        }
+    }
+
     try {
         const screenshot = await BrowserFactory.saveScreenshot(
             targetPage,
