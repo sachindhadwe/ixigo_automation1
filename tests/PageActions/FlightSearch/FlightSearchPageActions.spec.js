@@ -14,18 +14,64 @@ class FlightSearchPageActions extends FlightSearchPageObject {
     }
 
     async waitForFlightSearchPageLoad() {
-        await this.page.addLocatorHandler(this.popupIframe, async () => {
-            if (await this.popupCloseButton.isVisible().catch(() => false)) {
-                await this.popupCloseButton.click();
-            }
-        });
-        await this.loginButton.waitFor({ state: 'visible', timeout: 25000 });
+        await this.registerPopupHandler(this.popupIframe, this.popupCloseButton);
+        await this.oneWayTab.waitFor({ state: 'visible', timeout: 45000 });
+        await this.searchButton.waitFor({ state: 'visible', timeout: 30000 });
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
     }
 
     async selectTripType(tripType) {
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
         const tab = tripType === 'Round Trip' ? this.roundTripTab : this.oneWayTab;
         await this.scrollToElement(tab);
-        await tab.click();
+        await tab.click({ timeout: 15000, noWaitAfter: true });
+    }
+
+    async openCityInput(displayLocator, inputLocator, fieldLabel) {
+        if (await inputLocator.isVisible().catch(() => false)) {
+            return;
+        }
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
+
+        const trigger = displayLocator.locator('xpath=self::*[not(span)] | ./span').first();
+
+        // Wait briefly in case the page auto-switches this field (e.g. To auto-opens after selecting From)
+        const deadline = Date.now() + 3000;
+        while (Date.now() < deadline) {
+            if (await inputLocator.isVisible().catch(() => false)) {
+                return;
+            }
+            if (await trigger.isVisible().catch(() => false)) {
+                break;
+            }
+            await this.page.waitForTimeout(150);
+        }
+
+        if (await inputLocator.isVisible().catch(() => false)) {
+            return;
+        }
+
+        for (let clickAttempt = 0; clickAttempt < 2; clickAttempt++) {
+            try {
+                await trigger.scrollIntoViewIfNeeded({ timeout: 15000 });
+                if (await inputLocator.isVisible().catch(() => false)) {
+                    return;
+                }
+                await trigger.click({ timeout: 15000, noWaitAfter: true });
+            } catch (err) {
+                if (await inputLocator.isVisible().catch(() => false)) {
+                    return;
+                }
+                if (clickAttempt === 1) throw err;
+            }
+
+            if (await inputLocator.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
+                return;
+            }
+            await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
+        }
+
+        await inputLocator.waitFor({ state: 'visible', timeout: 10000 });
     }
 
     async enterCity(displayLocator, inputLocator, fieldLabel, cityName, airportCode) {
@@ -35,29 +81,30 @@ class FlightSearchPageActions extends FlightSearchPageObject {
             .first();
 
         for (let attempt = 0; attempt < 2; attempt++) {
-            if (!(await inputLocator.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false))) {
-                const trigger = (await displayLocator.isVisible().catch(() => false))
-                    ? displayLocator
-                    : displayLocator.getByText(fieldLabel, { exact: true });
-                await this.scrollToElement(trigger);
-                await trigger.click();
-                await inputLocator.waitFor({ state: 'visible', timeout: 10000 });
-            }
+            try {
+                await this.openCityInput(displayLocator, inputLocator, fieldLabel);
 
-            await inputLocator.click();
-            await inputLocator.fill('');
-            await inputLocator.pressSequentially(cityName, { delay: 60 });
-            await this.popularAirportsHeading.waitFor({ state: 'hidden', timeout: 4000 }).catch(() => { });
-            await this.page.waitForTimeout(300);
+                await inputLocator.click({ timeout: 15000, noWaitAfter: true });
+                await inputLocator.fill('');
+                await inputLocator.pressSequentially(cityName, { delay: 50 });
+                await this.popularAirportsHeading.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => { });
+                await this.page.waitForTimeout(250);
 
-            if (await suggestion.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false)) {
-                await suggestion.click();
-                return;
+                if (await suggestion.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false)) {
+                    await suggestion.click({ timeout: 15000, noWaitAfter: true });
+                    return;
+                }
+            } catch {
+                await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
             }
         }
 
+        await this.openCityInput(displayLocator, inputLocator, fieldLabel);
+        await inputLocator.click({ timeout: 15000, noWaitAfter: true });
+        await inputLocator.fill('');
+        await inputLocator.pressSequentially(cityName, { delay: 50 });
         await suggestion.waitFor({ state: 'visible', timeout: 10000 });
-        await suggestion.click();
+        await suggestion.click({ timeout: 15000, noWaitAfter: true });
     }
 
     async enterOriginCity(cityName, airportCode) {
@@ -65,28 +112,26 @@ class FlightSearchPageActions extends FlightSearchPageObject {
     }
 
     async clearOriginCity() {
-        if (!(await this.originInput.isVisible().catch(() => false))) {
-            const trigger = (await this.originDisplay.isVisible().catch(() => false))
-                ? this.originDisplay
-                : this.originDisplay.getByText('From', { exact: true });
-            await this.scrollToElement(trigger);
-            await trigger.click();
-            await this.originInput.waitFor({ state: 'visible', timeout: 10000 });
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
+        // Allow geo-IP auto-fill a brief window to settle so it doesn't repopulate From after clearing
+        await this.originDisplay.waitFor({ state: 'visible', timeout: 2500 }).catch(() => {});
+
+        const originHasCity = await this.originDisplay.isVisible().catch(() => false);
+        const destHasCity = await this.destinationDisplay.isVisible().catch(() => false);
+        if (originHasCity && !destHasCity) {
+            await this.clickSwapCitiesButton();
+            await this.page.waitForTimeout(300);
+            return;
         }
+
+        await this.openCityInput(this.originDisplay, this.originInput, 'From');
         await this.originInput.click();
         await this.originInput.fill('');
         await this.page.keyboard.press('Escape').catch(() => {});
     }
 
     async typeInvalidOriginAndCountMatches(invalidCityText, expectedMissingCode) {
-        if (!(await this.originInput.isVisible().catch(() => false))) {
-            const trigger = (await this.originDisplay.isVisible().catch(() => false))
-                ? this.originDisplay
-                : this.originDisplay.getByText('From', { exact: true });
-            await this.scrollToElement(trigger);
-            await trigger.click();
-            await this.originInput.waitFor({ state: 'visible', timeout: 10000 });
-        }
+        await this.openCityInput(this.originDisplay, this.originInput, 'From');
         await this.originInput.click();
         await this.originInput.fill('');
         await this.originInput.pressSequentially(invalidCityText, { delay: 50 });
@@ -104,17 +149,19 @@ class FlightSearchPageActions extends FlightSearchPageObject {
 
     async clickSwapCitiesButton() {
         await this.scrollToElement(this.swapCitiesButton);
-        await this.swapCitiesButton.click();
+        await this.swapCitiesButton.click({ timeout: 15000, noWaitAfter: true });
     }
 
     async openCalendar(triggerLocator) {
-        if (!(await this.calendarContainer.waitFor({ state: 'visible', timeout: 2500 }).then(() => true).catch(() => false))) {
-            await this.scrollToElement(triggerLocator);
-            await triggerLocator.click();
-            if (!(await this.calendarContainer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false))) {
-                await triggerLocator.click();
-                await this.calendarContainer.waitFor({ state: 'visible', timeout: 10000 });
-            }
+        if (await this.calendarContainer.isVisible().catch(() => false)) {
+            return;
+        }
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
+        await this.scrollToElement(triggerLocator);
+        await triggerLocator.click({ timeout: 15000, noWaitAfter: true });
+        if (!(await this.calendarContainer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true).catch(() => false))) {
+            await triggerLocator.click({ timeout: 15000, noWaitAfter: true });
+            await this.calendarContainer.waitFor({ state: 'visible', timeout: 10000 });
         }
     }
 
@@ -136,12 +183,12 @@ class FlightSearchPageActions extends FlightSearchPageObject {
         for (let step = 0; step < 12; step++) {
             if (await dateTile.isVisible().catch(() => false)) break;
             if (!(await this.calendarNextMonthButton.isEnabled().catch(() => false))) break;
-            await this.calendarNextMonthButton.click();
+            await this.calendarNextMonthButton.click({ timeout: 15000, noWaitAfter: true });
             await this.page.waitForTimeout(200);
         }
 
         await dateTile.waitFor({ state: 'visible', timeout: 10000 });
-        await dateTile.click();
+        await dateTile.click({ timeout: 15000, noWaitAfter: true });
     }
 
     async selectDepartureDate(dateStr) {
@@ -175,13 +222,24 @@ class FlightSearchPageActions extends FlightSearchPageObject {
             .locator(`div.flex.flex-col:has(> div > p:text-is("${groupName}"))`)
             .first()
             .locator(`button[data-testid="${count}"]`)
-            .click();
+            .click({ timeout: 15000, noWaitAfter: true });
     }
 
     async openTravellersAndClass() {
+        if (await this.paxDoneButton.isVisible().catch(() => false)) {
+            return;
+        }
+        await this.dismissPopupIfPresent(this.popupIframe, this.popupCloseButton);
         await this.scrollToElement(this.travellersDisplay);
-        await this.travellersDisplay.click();
-        await this.paxDoneButton.waitFor({ state: 'visible', timeout: 10000 });
+        await this.travellersDisplay.click({ timeout: 15000, noWaitAfter: true });
+        const opened = await this.paxDoneButton
+            .waitFor({ state: 'visible', timeout: 4000 })
+            .then(() => true)
+            .catch(() => false);
+        if (!opened) {
+            await this.travellersDisplay.click({ timeout: 15000, noWaitAfter: true });
+            await this.paxDoneButton.waitFor({ state: 'visible', timeout: 10000 });
+        }
     }
 
     async getAdultsOptions() {
@@ -201,13 +259,13 @@ class FlightSearchPageActions extends FlightSearchPageObject {
             .locator('div.flex.gap-10 > div')
             .filter({ hasText: new RegExp(`^${cabinClass}$`) })
             .first()
-            .click();
-        await this.paxDoneButton.click();
+            .click({ timeout: 15000, noWaitAfter: true });
+        await this.paxDoneButton.click({ timeout: 15000, noWaitAfter: true });
     }
 
     async clickSearchButton() {
         await this.scrollToElement(this.searchButton);
-        await this.searchButton.click();
+        await this.searchButton.click({ timeout: 15000, noWaitAfter: true });
     }
 
     async verifyFlightResults(expectedParams) {

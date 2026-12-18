@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { BrowserFactory } = require('./browserUtils');
 const { ConfigReader } = require('./ConfigReader');
+const { generateReportsFromJsonFiles } = require('./CustomReportGenerator');
 
 /**
  * Formats a Date using exact ddMMyyyy (capital MM = month) and HHmmss patterns.
@@ -530,6 +531,8 @@ const reportingPlugin = {
                 displayDateTime: env.IXIGO_REPORT_DISPLAY_DT || formatTimestampParts().displayDateTime,
                 runLabel: env.IXIGO_RUN_LABEL || resolveRunName(),
                 browserName: resolvedBrowser,
+                htmlPath: path.join(reportDir, `cucumber-report_${stamp}.html`),
+                jsonPath: path.join(reportDir, `cucumber-report_${stamp}.json`),
                 failedReportPath: path.join(reportDir, `failed-report_${stamp}.html`),
                 allureFailedReportPath: path.join(allureFailedDir, `failed-report_${folderName}.html`),
                 customReportPath: path.join(reportDir, `custom-report_${stamp}.html`),
@@ -644,6 +647,10 @@ const reportingPlugin = {
                     if (shotMatch) {
                         run.screenshotPath = shotMatch[1].trim();
                     }
+                    const videoMatch = /Video:\s*([^\s|]+)/i.exec(text);
+                    if (videoMatch) {
+                        run.videoPath = videoMatch[1].trim();
+                    }
                     const browserMatch = /Browser:\s*([^\s|]+)/i.exec(text);
                     if (browserMatch) {
                         run.browser = browserMatch[1].trim().toLowerCase();
@@ -725,6 +732,45 @@ const reportingPlugin = {
 
             const customHtml = buildCustomReportHtml(meta, scenarios, counts);
             fs.writeFileSync(reportCtx.customReportPath, customHtml, 'utf-8');
+
+            // For single-browser runs, finalize top-level reports after Cucumber formatters flush
+            if (env.IXIGO_CROSS_BROWSER !== '1' && !global.__ixigoExitReportRegistered) {
+                global.__ixigoExitReportRegistered = true;
+                process.once('exit', () => {
+                    try {
+                        const reportsRoot = path.resolve(process.cwd(), 'reports');
+                        fs.mkdirSync(reportsRoot, { recursive: true });
+
+                        const absHtml = path.isAbsolute(reportCtx.htmlPath)
+                            ? reportCtx.htmlPath
+                            : path.resolve(process.cwd(), reportCtx.htmlPath);
+                        const absJson = path.isAbsolute(reportCtx.jsonPath)
+                            ? reportCtx.jsonPath
+                            : path.resolve(process.cwd(), reportCtx.jsonPath);
+
+                        const rootHtml = path.join(reportsRoot, 'cucumber-report.html');
+                        const rootJson = path.join(reportsRoot, 'cucumber-report.json');
+
+                        if (fs.existsSync(absHtml)) {
+                            fs.copyFileSync(absHtml, rootHtml);
+                        }
+                        if (fs.existsSync(absJson)) {
+                            fs.copyFileSync(absJson, rootJson);
+                            generateReportsFromJsonFiles(
+                                [{ browser: reportCtx.browserName, jsonPath: rootJson }],
+                                {
+                                    projectName: 'Ixigo Flight Automation',
+                                    runLabel: meta.runLabel,
+                                    displayDateTime: meta.displayDateTime,
+                                    totalDurationMs: meta.totalDurationMs,
+                                }
+                            );
+                        }
+                    } catch (err) {
+                        console.error('Failed to finalize top-level reports:', err?.message || err);
+                    }
+                });
+            }
         };
     },
 };

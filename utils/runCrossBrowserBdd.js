@@ -1,8 +1,10 @@
 const { spawn } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 const { ConfigReader } = require('./ConfigReader');
 const { BrowserFactory } = require('./browserUtils');
-const { formatTimestampParts, createRunReportContext } = require('./ReportingPlugin');
+const { formatTimestampParts, createRunReportContext, resolveRunName } = require('./ReportingPlugin');
+const { generateReportsFromJsonFiles } = require('./CustomReportGenerator');
 
 /**
  * Reassembles --tags / -t expressions if npm/Windows cmd.exe
@@ -119,7 +121,9 @@ function pipePrefixedStream(stream, prefix, target) {
 function runBrowserCucumber(browser, cliPath, cliArgs, skipDefaultFormat, sharedTs, includeBrowserInFolder) {
     return new Promise((resolve) => {
         const startedAt = Date.now();
-        const tag = `[${browser.toUpperCase()}]`;
+        const isCI = ConfigReader.getConfig().isCI;
+        const browserTag = BrowserFactory.resolveBrowserType(browser, isCI).browserTag;
+        const tag = `[${browserTag.toUpperCase()}]`;
         const isDryRun = cliArgs.includes('--dry-run');
 
         const reportCtx = !isDryRun
@@ -131,6 +135,10 @@ function runBrowserCucumber(browser, cliPath, cliArgs, skipDefaultFormat, shared
                 includeBrowserInFolder,
             })
             : null;
+
+        const reportsRoot = path.resolve(process.cwd(), 'reports');
+        const browserHtmlPath = path.join(reportsRoot, `cucumber-${browserTag}.html`);
+        const browserJsonPath = path.join(reportsRoot, `cucumber-${browserTag}.json`);
 
         const formatArgs = skipDefaultFormat
             ? []
@@ -156,6 +164,7 @@ function runBrowserCucumber(browser, cliPath, cliArgs, skipDefaultFormat, shared
                     ...process.env,
                     BROWSER: browser,
                     KEEP_EXISTING_ARTIFACTS: '1',
+                    IXIGO_CROSS_BROWSER: '1',
                     ...(reportCtx
                         ? {
                             IXIGO_REPORT_DIR: reportCtx.reportDir,
@@ -185,12 +194,29 @@ function runBrowserCucumber(browser, cliPath, cliArgs, skipDefaultFormat, shared
         child.on('close', (code) => {
             const status = typeof code === 'number' ? code : 1;
             const durationSec = ((Date.now() - startedAt) / 1000).toFixed(2);
+            if (!isDryRun && reportCtx) {
+                try {
+                    fs.mkdirSync(reportsRoot, { recursive: true });
+                    const srcHtml = path.resolve(process.cwd(), reportCtx.htmlPath);
+                    const srcJson = path.resolve(process.cwd(), reportCtx.jsonPath);
+                    if (fs.existsSync(srcHtml)) {
+                        fs.copyFileSync(srcHtml, browserHtmlPath);
+                    }
+                    if (fs.existsSync(srcJson)) {
+                        fs.copyFileSync(srcJson, browserJsonPath);
+                    }
+                } catch (copyErr) {
+                    console.error(`${tag} Failed to copy browser reports:`, copyErr?.message || copyErr);
+                }
+            }
             console.log(`${tag} Finished with exit code ${status} (${durationSec}s)`);
             resolve({
-                browser,
+                browser: browserTag,
                 status,
                 durationMs: Date.now() - startedAt,
                 reportDir: reportCtx?.reportDir,
+                browserHtmlPath,
+                browserJsonPath,
             });
         });
     });
@@ -226,8 +252,35 @@ async function main() {
         )
     );
 
-    const totalSec = ((Date.now() - totalStart) / 1000).toFixed(2);
+    const totalDurationMs = Date.now() - totalStart;
+    const totalSec = (totalDurationMs / 1000).toFixed(2);
     let overallExitCode = 0;
+
+    let generatedSummary = null;
+    if (!extraArgs.includes('--dry-run')) {
+        const jsonEntries = results
+            .filter((r) => r.browserJsonPath && fs.existsSync(r.browserJsonPath))
+            .map((r) => ({ browser: r.browser, jsonPath: r.browserJsonPath }));
+
+        if (results.length === 1) {
+            const only = results[0];
+            if (only.browserHtmlPath && fs.existsSync(only.browserHtmlPath)) {
+                fs.copyFileSync(only.browserHtmlPath, path.resolve(process.cwd(), 'reports', 'cucumber-report.html'));
+            }
+            if (only.browserJsonPath && fs.existsSync(only.browserJsonPath)) {
+                fs.copyFileSync(only.browserJsonPath, path.resolve(process.cwd(), 'reports', 'cucumber-report.json'));
+            }
+        }
+
+        if (jsonEntries.length > 0) {
+            generatedSummary = generateReportsFromJsonFiles(jsonEntries, {
+                projectName: 'Ixigo Flight Automation',
+                runLabel: resolveRunName(extraArgs),
+                displayDateTime: sharedTs.displayDateTime,
+                totalDurationMs,
+            });
+        }
+    }
 
     console.log('\n==============================================');
     console.log(` Cross-browser parallel execution completed in ${totalSec}s`);
@@ -239,6 +292,10 @@ async function main() {
         if (res.status !== 0) {
             overallExitCode = res.status || 1;
         }
+    }
+    if (generatedSummary) {
+        console.log(`  Custom HTML Report : ${path.relative(process.cwd(), generatedSummary.customExtentPath)}`);
+        console.log(`  Failed Cases Report: ${path.relative(process.cwd(), generatedSummary.failedMdPath)}`);
     }
     console.log('==============================================\n');
 
