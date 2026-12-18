@@ -72,6 +72,17 @@ function createFeatureProfile(featurePath) {
     };
 }
 
+function createTrainSearchProfile(featurePath) {
+    return {
+        ...baseProfile,
+        import: [
+            'BDD/Hooks/**/*.js',
+            'BDD/StepDefinitions/TrainSearch/**/*.js',
+        ],
+        paths: [featurePath],
+    };
+}
+
 module.exports = {
     default: baseProfile,
     flightSearch: createFeatureProfile('BDD/features/FlightSearch/flightSearch.feature'),
@@ -86,4 +97,10 @@ module.exports = {
     trainByName: createFeatureProfile('BDD/features/TrainModule/TrainByName.feature'),
     trainDate: createFeatureProfile('BDD/features/TrainModule/TrainDate.feature'),
     trainModule: createFeatureProfile('BDD/features/TrainModule/**/*.feature'),
+    trainSearch: createTrainSearchProfile('BDD/features/TrainSearch/**/*.feature'),
+    trainSearchPnrStatus: createTrainSearchProfile('BDD/features/TrainSearch/PnrStatus.feature'),
+    trainSearchRunStatus: createTrainSearchProfile('BDD/features/TrainSearch/RunStatus.feature'),
+    trainSearchSeatAvailability: createTrainSearchProfile('BDD/features/TrainSearch/SeatAvailability.feature'),
+    trainSearchTrainByName: createTrainSearchProfile('BDD/features/TrainSearch/TrainByName.feature'),
+    trainSearchTrainDate: createTrainSearchProfile('BDD/features/TrainSearch/TrainDate.feature'),
 };
