@@ -26,9 +26,7 @@ class TrainByNamePageActions extends TrainByNamePageObject {
      */
     async openFromTrainsTile() {
         await this.openTrainsPage();
-        await this.scrollToElement(this.trainByNameTile);
-        await this.trainByNameTile.click();
-        await this.page.waitForURL(/train|search-by-name/i, { timeout: 30000 });
+        await this.clickTileAndWaitForUrl(this.trainByNameTile, /name-number|train-by-name|search-by-name/i);
     }
 
     /**
@@ -41,7 +39,8 @@ class TrainByNamePageActions extends TrainByNamePageObject {
         await this.trainSearchInput.click();
         await this.trainSearchInput.fill('');
         await this.trainSearchInput.pressSequentially(String(query), { delay: 50 });
-        await this.page.waitForTimeout(600);
+        const matched = this.suggestionItems.filter({ hasText: new RegExp(String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }).first();
+        await matched.waitFor({ state: 'visible', timeout: 3500 }).catch(() => {});
         return (await this.suggestionItems.allInnerTexts()).map((t) => t.trim()).filter(Boolean);
     }
 
@@ -51,12 +50,17 @@ class TrainByNamePageActions extends TrainByNamePageObject {
      */
     async searchAndOpenTrain(query) {
         await this.typeTrainQueryAndGetSuggestions(query);
-        const firstSuggestion = this.suggestionItems.first();
-        if (await firstSuggestion.isVisible().catch(() => false)) {
-            await firstSuggestion.click();
+        const escaped = String(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const matchedSuggestion = this.suggestionItems.filter({ hasText: new RegExp(escaped, 'i') }).first();
+        const target = (await matchedSuggestion.isVisible().catch(() => false))
+            ? matchedSuggestion
+            : this.suggestionItems.first();
+        if (await target.isVisible().catch(() => false)) {
+            await target.click({ force: true });
         } else {
             await this.trainSearchInput.press('Enter');
         }
+        await this.page.waitForURL(/\/trains\/\d+/i, { timeout: 15000 }).catch(() => {});
         await this.page.waitForLoadState('domcontentloaded');
     }
 

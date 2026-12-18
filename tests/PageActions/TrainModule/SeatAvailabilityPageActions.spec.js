@@ -18,6 +18,7 @@ class SeatAvailabilityPageActions extends SeatAvailabilityPageObject {
     async openSeatAvailabilityPage() {
         await this.registerPopupHandler();
         await this.launchBrowserAndGotoURL(this.seatAvailabilityUrl);
+        await this.page.waitForLoadState('load').catch(() => {});
         await this.originInput.waitFor({ state: 'visible', timeout: 25000 });
     }
 
@@ -26,26 +27,33 @@ class SeatAvailabilityPageActions extends SeatAvailabilityPageObject {
      */
     async openFromTrainsTile() {
         await this.openTrainsPage();
-        await this.scrollToElement(this.seatAvailabilityTile);
-        await this.seatAvailabilityTile.click();
-        await this.page.waitForURL(/seat-availability/i, { timeout: 30000 });
+        await this.clickTileAndWaitForUrl(this.seatAvailabilityTile, /train-seat-availability|seat-availability/i);
     }
 
     /**
      * Enter a station code or name in Origin or Destination and pick the matching suggestion.
      * @param {import('@playwright/test').Locator} inputLocator
      * @param {string} stationText
+     * @param {import('@playwright/test').Locator} [suggestionLocator]
      */
-    async selectStation(inputLocator, stationText) {
+    async selectStation(inputLocator, stationText, suggestionLocator = this.stationSuggestionItems) {
         await inputLocator.waitFor({ state: 'visible', timeout: 15000 });
-        await inputLocator.click();
-        await inputLocator.fill('');
-        await inputLocator.pressSequentially(String(stationText), { delay: 50 });
-        await this.page.waitForTimeout(500);
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await inputLocator.click();
+            await inputLocator.fill('');
+            await inputLocator.pressSequentially(String(stationText), { delay: 40 });
 
-        const match = this.stationSuggestionItems.filter({ hasText: new RegExp(stationText, 'i') }).first();
-        if (await match.isVisible().catch(() => false)) {
-            await match.click();
+            const match = suggestionLocator.filter({ hasText: new RegExp(stationText, 'i') }).first();
+            await match.waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
+            if (await match.isVisible().catch(() => false)) {
+                await match.click();
+                await this.page.waitForTimeout(300);
+            }
+            const currentVal = (await inputLocator.inputValue().catch(() => '')).trim();
+            if (currentVal.toLowerCase().includes(String(stationText).toLowerCase())) {
+                return;
+            }
+            await this.page.waitForTimeout(500);
         }
     }
 
@@ -56,10 +64,11 @@ class SeatAvailabilityPageActions extends SeatAvailabilityPageObject {
      * @param {string} [quickOption]
      */
     async searchSeatAvailability(origin, destination, quickOption) {
-        await this.selectStation(this.originInput, origin);
-        await this.selectStation(this.destinationInput, destination);
+        await this.selectStation(this.originInput, origin, this.originSuggestionItems);
+        await this.selectStation(this.destinationInput, destination, this.destinationSuggestionItems);
         if (quickOption) {
-            const optionBtn = this.page.locator(`button:has-text("${quickOption}")`).first();
+            const testId = quickOption.toLowerCase().includes('tomorrow') ? 'tomorrow' : 'day-after-tomorrow';
+            const optionBtn = this.page.locator(`[data-testid="${testId}"], button:has-text("${quickOption}")`).first();
             if (await optionBtn.isVisible().catch(() => false)) {
                 await optionBtn.click();
             }
@@ -73,19 +82,33 @@ class SeatAvailabilityPageActions extends SeatAvailabilityPageObject {
      * @param {string} classCode
      */
     async selectTravelClass(classCode) {
-        const classBtn = this.page.locator(`button:has-text("${classCode}"), [role="tab"]:has-text("${classCode}"), span:text-is("${classCode}")`).first();
+        await this.page.waitForURL(/search-pwa|from\//i, { timeout: 15000 }).catch(() => {});
+        await this.fareElements.first().waitFor({ state: 'visible', timeout: 20000 }).catch(() => {});
+        const classBtn = this.page.locator(
+            `button:has-text("${classCode}"), [role="tab"]:has-text("${classCode}"), span:text-is("${classCode}"), div:text-is("${classCode}")`
+        ).first();
+        if (!(await classBtn.isVisible().catch(() => false))) {
+            await this.page.mouse.wheel(0, 600).catch(() => {});
+            await this.page.waitForTimeout(500);
+        }
+        await classBtn.waitFor({ state: 'visible', timeout: 20000 });
         await this.scrollToElement(classBtn);
-        await classBtn.click();
-        await this.page.waitForTimeout(600);
+        await classBtn.click().catch(() => {});
+        await this.page.waitForTimeout(500);
     }
 
     /**
      * Click Check Availability with empty origin and destination fields.
      */
     async submitEmptyStations() {
+        await this.page.waitForLoadState('load').catch(() => {});
         await this.originInput.fill('');
         await this.destinationInput.fill('');
         await this.checkAvailabilityButton.click();
+        if (!(await this.validationError.isVisible().catch(() => false))) {
+            await this.page.waitForTimeout(1000);
+            await this.checkAvailabilityButton.click().catch(() => {});
+        }
     }
 }
 

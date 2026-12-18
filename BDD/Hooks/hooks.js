@@ -14,7 +14,11 @@ const { TrainDatePageActions } = require('../../tests/PageActions/TrainModule/Tr
 const initialConfig = ConfigReader.getConfig();
 setDefaultTimeout(initialConfig.timeout);
 
-Before(async function () {
+Before(async function (scenario) {
+    this.scenarioStartMs = Date.now();
+    const scenarioName = scenario?.pickle?.name || 'scenario';
+    console.log(`\n[START] ${scenarioName}`);
+
     const session = await BrowserFactory.createSession();
     this.session = session;
     this.browserName = session.browserName;
@@ -34,6 +38,7 @@ After(async function (scenario) {
     const rawStatus = String(scenario?.result?.status || 'FAILED').toUpperCase();
     const status = rawStatus === 'PASSED' ? 'PASSED' : 'FAILED';
     const scenarioName = scenario?.pickle?.name || 'scenario';
+    const durationSec = ((Date.now() - (this.scenarioStartMs || Date.now())) / 1000).toFixed(1);
     const dataRowIndex = this.dataRowIndex || `row_${scenario?.pickle?.astNodeIds?.length || 1}`;
     const targetPage = this.activeGroupPage && !this.activeGroupPage.isClosed()
         ? this.activeGroupPage
@@ -101,4 +106,6 @@ After(async function (scenario) {
         await this.context?.close().catch(() => {});
         await this.browser?.close().catch(() => {});
     }
+
+    console.log(`[${status === 'PASSED' ? 'PASS' : 'FAIL'}] (${this.browserName || 'chrome'}) ${scenarioName} (${durationSec}s)`);
 });

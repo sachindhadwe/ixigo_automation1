@@ -11,17 +11,19 @@ class TrainDatePageObject extends TrainBasePageObject {
     constructor(page, expect) {
         super(page, expect);
 
-        this.originInput = this.page.locator("input[placeholder*='From' i], input[placeholder*='Origin' i]").first();
-        this.destinationInput = this.page.locator("input[placeholder*='To' i], input[placeholder*='Destination' i]").first();
-        this.stationSuggestions = this.page.locator("[role='option']:visible, [role='listitem']:visible, li:visible");
-        this.departureDateField = this.page.locator("[data-testid*='departure' i], [class*='date' i], button:has-text('Departure'), input[placeholder*='Date' i]").first();
-        this.tomorrowButton = this.page.locator("button:has-text('Tomorrow'), [role='button']:has-text('Tomorrow')").first();
-        this.dayAfterButton = this.page.locator("button:has-text('Day After'), [role='button']:has-text('Day After')").first();
-        this.calendarContainer = this.page.locator(".react-calendar, [role='dialog']:has([class*='calendar' i]), [class*='calendar' i]").first();
-        this.calendarNextMonthButton = this.page.locator("button[class*='next' i], button[aria-label*='Next' i]").first();
-        this.disabledCalendarDates = this.page.locator(".react-calendar button[disabled], [class*='calendar' i] button[disabled]");
-        this.bookingLimitMessage = this.page.locator("text=/advance|booking|limit|days/i").first();
-        this.searchButton = this.page.locator("button:has-text('Search')").first();
+        this.originInput = this.page.locator("input[placeholder*='Origin' i], input[placeholder*='From' i]").first();
+        this.destinationInput = this.page.locator("input[placeholder*='Destination' i], input[placeholder*='To' i]").first();
+        this.originSuggestions = this.page.locator("[data-testid='search-form-origin'] div.group[role='listitem']:visible, div.group[role='listitem']:visible, [role='option']:visible");
+        this.destinationSuggestions = this.page.locator("[data-testid='search-form-destination'] div.group[role='listitem']:visible, div.group[role='listitem']:visible, [role='option']:visible");
+        this.stationSuggestions = this.page.locator("div.group[role='listitem']:visible, [role='option']:visible");
+        this.departureDateField = this.page.locator("[data-testid='calendar'] > span, [data-testid='calendar'] p, [data-testid*='departure' i]").first();
+        this.tomorrowButton = this.page.locator("[data-testid='tomorrow'], button:has-text('Tomorrow'), [role='button']:has-text('Tomorrow')").first();
+        this.dayAfterButton = this.page.locator("[data-testid='day-after-tomorrow'], button:has-text('Day After'), [role='button']:has-text('Day After')").first();
+        this.calendarContainer = this.page.locator(".react-calendar").first();
+        this.calendarNextMonthButton = this.page.locator(".react-calendar__navigation__next-button, button[aria-label*='Next' i]").first();
+        this.disabledCalendarDates = this.page.locator(".react-calendar__tile[disabled], .react-calendar button[disabled]");
+        this.bookingLimitMessage = this.page.getByText(/Booking open for travel|advance booking|booking limit/i).first();
+        this.searchButton = this.page.locator("[data-testid='book-train-tickets'], button:has-text('Search')").first();
     }
 }
 

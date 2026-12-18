@@ -74,7 +74,10 @@ Then('PNR results URL should open for {string}', async function (jsonKey) {
 });
 
 When('I go back and check {string} from JSON', async function (jsonKey) {
-    await this.page.goBack({ waitUntil: 'domcontentloaded' });
+    await this.page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    if (!(await this.pnrStatusPage.pnrInput.isVisible({ timeout: 5000 }).catch(() => false))) {
+        await this.pnrStatusPage.openPnrStatusPage();
+    }
     const pnrValue = getPnrData()[jsonKey];
     await this.pnrStatusPage.checkPnrStatus(pnrValue);
 });
